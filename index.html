@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Live Trend Signal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { font-family: Arial, sans-serif; background:#0f172a; color:#fff; margin:0; }
+.header { padding:16px; background:#020617; text-align:center; font-size:20px; font-weight:bold; }
+.card { background:#020617; margin:16px; padding:16px; border-radius:12px; }
+.pick { font-size:36px; text-align:center; margin:16px; background:#dc2626; padding:16px; border-radius:16px; }
+.footer { text-align:center; opacity:0.6; padding:12px; }
+</style>
+</head>
+<body>
+
+<div class="header">Live Trend Signal (Web)</div>
+
+<div class="card" id="status">Loading...</div>
+<div class="pick" id="pick">🎯 --</div>
+
+<div class="footer">
+Live from Google Sheet<br>
+Educational use only
+</div>
+
+<script>
+const SHEET_ID = "1PMGD2BkkBgX-YRjXpvMcOGyV77SavblLVnw_XK7lt5s";
+const API_KEY = "AIzaSyBdoJ1woqmgQp-tPFb35LGP4VHqhHS1AP4";
+const URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/LiveResults!A:B?key=${API_KEY}`;
+
+function size(x){ return x >= 5 ? "BIG" : "SMALL"; }
+function color(x){ return x % 2 === 0 ? "RED" : "GREEN"; }
+
+async function loadData(){
+  const res = await fetch(URL);
+    const data = await res.json();
+      const rows = data.values;
+        if(!rows || rows.length < 3) return;
+
+          const lastRow = rows[rows.length-1];
+            const prevRow = rows[rows.length-2];
+
+              const period = parseInt(lastRow[0]);
+                const last = parseInt(lastRow[1]);
+                  const prev = parseInt(prevRow[1]);
+
+                    const sizeSame = size(last) === size(prev);
+                      const colorSame = color(last) === color(prev);
+
+                        let nextSize;
+                          let confidence = 0;
+
+                            if(colorSame && sizeSame){
+                                nextSize = size(last)==="BIG" ? "SMALL" : "BIG";
+                                    confidence += 40;
+                                      } else if(!colorSame && !sizeSame){
+                                          nextSize = size(last);
+                                              confidence += 25;
+                                                } else if(colorSame && !sizeSame){
+                                                    nextSize = size(last);
+                                                        confidence += 25;
+                                                          } else {
+                                                              nextSize = size(last)==="BIG" ? "SMALL" : "BIG";
+                                                                  confidence += 40;
+                                                                    }
+
+                                                                      const last10 = rows.slice(-10).map(r=>parseInt(r[1]));
+                                                                        const bigCount = last10.filter(x=>x>=5).length;
+                                                                          const dominance = Math.max(bigCount, last10.length-bigCount) / last10.length;
+
+                                                                            if(dominance >= 0.8) confidence += 35;
+                                                                              else if(dominance >= 0.7) confidence += 25;
+                                                                                else confidence += 10;
+
+                                                                                  if(confidence > 95) confidence = 95;
+
+                                                                                    const pick = nextSize === "BIG" ? 7 : 2;
+
+                                                                                      document.getElementById("status").innerHTML = `
+                                                                                          Current Period: <b>${period}</b><br>
+                                                                                              Result: <b>${last}</b><br>
+                                                                                                  Prediction for <b>${period+1}</b><br>
+                                                                                                      Size: <b>${nextSize}</b><br>
+                                                                                                          Confidence: <b>${confidence}%</b>
+                                                                                                            `;
+
+                                                                                                              document.getElementById("pick").innerText = "🎯 " + pick;
+                                                                                                              }
+
+                                                                                                              loadData();
+                                                                                                              setInterval(loadData, 60000);
+                                                                                                              </script>
+
+                                                                                                              </body>
+                                                                                                              </html>
